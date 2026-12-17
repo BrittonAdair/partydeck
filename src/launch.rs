@@ -5,9 +5,11 @@ use crate::app::{PartyConfig, PadFilterType};
 use crate::handler::*;
 use crate::input::*;
 use crate::instance::*;
+use crate::monitor::Monitor;
 use crate::padrelay::PadRelay;
 use crate::paths::*;
 use crate::profiles::{create_profile, create_profile_gamesave};
+use crate::refit::wait_and_refit;
 use crate::util::*;
 
 /// Legacy /dev/input/jsN nodes belonging to the same physical device as an evdev node.
@@ -60,6 +62,7 @@ pub fn launch_game(
     h: &Handler,
     input_devices: &[DeviceInfo],
     instances: &Vec<Instance>,
+    monitors: &Vec<Monitor>,
     cfg: &PartyConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("[partydeck] Devices:");
@@ -137,9 +140,10 @@ pub fn launch_game(
         i += 1;
     }
 
-    for mut handle in handles {
-        handle.wait()?;
-    }
+    // Games with a fixed resolution are already scaled to fit by Gamescope, and without the
+    // KWin script the windows never change size
+    let refit = cfg.enable_kwin_script && h.game_resolution.is_none();
+    wait_and_refit(handles, instances, monitors, cfg, refit)?;
     drop(relays);
 
     Ok(())

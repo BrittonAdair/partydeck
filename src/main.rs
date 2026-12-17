@@ -7,6 +7,7 @@ mod monitor;
 mod padrelay;
 mod paths;
 mod profiles;
+mod refit;
 mod util;
 
 use std::error::Error;

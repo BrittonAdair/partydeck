@@ -265,6 +265,12 @@ pub fn launch_cmds(
             "-H",
             &instance.height.to_string(),
         ]);
+        let scaling_args = h.gamescope_scaling_args();
+        println!(
+            "[partydeck] Instance {}: window {}x{}, scaling args: {:?}",
+            i + 1, instance.width, instance.height, scaling_args
+        );
+        cmd.args(scaling_args);
         if cfg.gamescope_force_grab_cursor {
             cmd.arg("--force-grab-cursor");
         }

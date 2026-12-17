@@ -284,6 +284,31 @@ impl PartyApp {
             });
         }
 
+        ui.horizontal(|ui| {
+            ui.label("Scaling filter:");
+            ui.radio_value(&mut h.gamescope_filter, GamescopeFilter::Default, "(Default)");
+            ui.radio_value(&mut h.gamescope_filter, GamescopeFilter::Nearest, "Nearest (sharp pixels)");
+            ui.separator();
+            ui.label("Scaling size:");
+            ui.radio_value(&mut h.gamescope_scaler, GamescopeScaler::Default, "(Default)");
+            ui.radio_value(&mut h.gamescope_scaler, GamescopeScaler::Integer, "Integer (2x, 3x...)");
+        });
+
+        ui.horizontal(|ui| {
+            ui.label("Game resolution:");
+            ui.radio_value(&mut h.game_resolution, None, "(Default)");
+            for (w, hgt) in [(640, 360), (1280, 720), (1920, 1080)] {
+                ui.radio_value(&mut h.game_resolution, Some((w, hgt)), format!("{w}x{hgt}"));
+            }
+            // Fine-tune for games with an unusual native resolution
+            if let Some((w, hgt)) = &mut h.game_resolution {
+                ui.label("Custom:");
+                ui.add(egui::DragValue::new(w).range(160..=7680));
+                ui.label("x");
+                ui.add(egui::DragValue::new(hgt).range(120..=4320));
+            }
+        });
+
         ui.separator();
 
         ui.label(egui::RichText::new("Overrides").strong());

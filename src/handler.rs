@@ -24,6 +24,22 @@ pub enum SDL2Override {
     Sys,
 }
 
+/// How Gamescope smooths the picture when it enlarges a game
+#[derive(Clone, Serialize, Deserialize, PartialEq, Default)]
+pub enum GamescopeFilter {
+    #[default]
+    Default,
+    Nearest,
+}
+
+/// How far Gamescope enlarges a game to fill its window
+#[derive(Clone, Serialize, Deserialize, PartialEq, Default)]
+pub enum GamescopeScaler {
+    #[default]
+    Default,
+    Integer,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Handler {
     // Members that are determined by context
@@ -59,6 +75,14 @@ pub struct Handler {
     pub game_null_paths: Vec<String>,
 
     #[serde(default)]
+    pub gamescope_filter: GamescopeFilter,
+    #[serde(default)]
+    pub gamescope_scaler: GamescopeScaler,
+    /// Width and height the game renders at, or None to match its window
+    #[serde(default)]
+    pub game_resolution: Option<(u32, u32)>,
+
+    #[serde(default)]
     pub overrides: ConfigOverrides,
 }
 
@@ -89,6 +113,10 @@ impl Default for Handler {
             steam_appid: None,
 
             game_null_paths: Vec::new(),
+
+            gamescope_filter: GamescopeFilter::Default,
+            gamescope_scaler: GamescopeScaler::Default,
+            game_resolution: None,
 
             overrides: ConfigOverrides::default(),
         }
@@ -127,6 +155,24 @@ impl Handler {
         handler.args = args.to_string();
 
         handler
+    }
+
+    /// Gamescope arguments for this game's scaling settings; empty when all are default.
+    pub fn gamescope_scaling_args(&self) -> Vec<String> {
+        let mut args: Vec<String> = Vec::new();
+        if let Some((w, h)) = self.game_resolution
+            && w > 0
+            && h > 0
+        {
+            args.extend(["-w".into(), w.to_string(), "-h".into(), h.to_string()]);
+        }
+        if self.gamescope_filter == GamescopeFilter::Nearest {
+            args.extend(["-F".into(), "nearest".into()]);
+        }
+        if self.gamescope_scaler == GamescopeScaler::Integer {
+            args.extend(["-S".into(), "integer".into()]);
+        }
+        args
     }
 
     pub fn icon(&self) -> ImageSource<'_> {
@@ -402,4 +448,36 @@ pub fn import_pd2() -> Result<(), Box<dyn Error>> {
     clear_tmp()?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A handler saved before the scaling settings existed
+    const OLD_HANDLER: &str = r#"{
+        "name": "Game", "author": "", "version": "", "info": "", "spec_ver": 3,
+        "path_gameroot": "", "runtime": "", "exec": "Game.exe", "args": "", "env": "",
+        "pause_between_starts": null, "use_goldberg": true, "steam_appid": 1,
+        "game_null_paths": [], "overrides": {}
+    }"#;
+
+    #[test]
+    fn old_handlers_load_and_add_no_scaling_args() {
+        let h: Handler = serde_json::from_str(OLD_HANDLER).unwrap();
+        assert!(h.gamescope_scaling_args().is_empty());
+    }
+
+    #[test]
+    fn scaling_settings_survive_saving_and_become_args() {
+        let mut h: Handler = serde_json::from_str(OLD_HANDLER).unwrap();
+        h.gamescope_filter = GamescopeFilter::Nearest;
+        h.gamescope_scaler = GamescopeScaler::Integer;
+        h.game_resolution = Some((640, 360));
+        let h: Handler = serde_json::from_str(&serde_json::to_string(&h).unwrap()).unwrap();
+        assert_eq!(
+            h.gamescope_scaling_args().join(" "),
+            "-w 640 -h 360 -F nearest -S integer"
+        );
+    }
 }

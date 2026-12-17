@@ -9,6 +9,7 @@ mod padrelay;
 mod paths;
 mod profiles;
 mod refit;
+mod remember;
 mod saves;
 mod util;
 

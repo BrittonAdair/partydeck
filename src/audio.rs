@@ -80,6 +80,12 @@ pub fn next_choice(current: &Option<String>, outputs: &[AudioOutput]) -> Option<
     .map(|o| o.sink.clone())
 }
 
+/// Was this choice missing from `before`, and is it there now?
+pub fn just_connected(choice: &Option<String>, before: &[AudioOutput], now: &[AudioOutput]) -> bool {
+    let has = |outs: &[AudioOutput]| outs.iter().any(|o| Some(&o.sink) == choice.as_ref());
+    has(now) && !has(before)
+}
+
 /// Settles where each instance plays before launch.
 ///
 /// Connecting headphones can make them the default output. So once anyone has picked an output,
@@ -125,6 +131,8 @@ mod tests {
         let second = next_choice(&first, &outs);
         assert_eq!((first.as_deref(), second.as_deref()), (Some("hdmi"), Some("bluez_output.1")));
         assert_eq!(next_choice(&second, &outs), None);
+        assert!(just_connected(&second, &outs[..1], &outs));
+        assert!(!just_connected(&second, &outs, &outs) && !just_connected(&None, &[], &outs));
         assert!(parse_sinks("not json", "").is_empty());
     }
 

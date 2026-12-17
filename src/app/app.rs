@@ -8,6 +8,7 @@ use crate::input::*;
 use crate::audio::*;
 use crate::instance::*;
 use crate::launch::*;
+use crate::remember::{self, PlayerChoice};
 use crate::monitor::Monitor;
 use crate::profiles::*;
 use crate::util::*;
@@ -44,6 +45,8 @@ pub struct PartyApp {
     pub audio_outputs: Vec<AudioOutput>,
     pub input_devices: Vec<InputDevice>,
     pub instances: Vec<Instance>,
+    /// What each player picked last time, filled in again when they join
+    pub last_players: Vec<PlayerChoice>,
     pub instance_add_dev: Option<usize>,
     pub profiles: Vec<String>,
 
@@ -89,6 +92,7 @@ impl PartyApp {
             audio_outputs: scan_audio_outputs(),
             input_devices,
             instances: Vec::new(),
+            last_players: remember::load(),
             instance_add_dev: None,
             handlers,
             selected_handler: 0,
@@ -347,7 +351,7 @@ impl PartyApp {
                             }
                         }
                         None => {
-                            self.instances.push(Instance {
+                            let mut new = Instance {
                                 devices: vec![i],
                                 game: self.selected_handler,
                                 profname: String::new(),
@@ -356,7 +360,16 @@ impl PartyApp {
                                 audio: None,
                                 width: 0,
                                 height: 0,
-                            });
+                            };
+                            self.audio_outputs = scan_audio_outputs();
+                            remember::fill_in(
+                                &mut new,
+                                &self.last_players,
+                                &self.instances,
+                                &self.profiles,
+                                &self.handlers,
+                            );
+                            self.instances.push(new);
                         }
                     }
                 }
@@ -384,9 +397,12 @@ impl PartyApp {
                 Some(PadButton::SelectBtn) => {
                     if let Some((inst, _)) = self.find_device_in_instance(i) {
                         // Look again first, in case headphones were just connected
-                        self.audio_outputs = scan_audio_outputs();
+                        let before = std::mem::replace(&mut self.audio_outputs, scan_audio_outputs());
                         let audio = &mut self.instances[inst].audio;
-                        *audio = next_choice(audio, &self.audio_outputs);
+                        // Remembered headphones that just came back are kept, not skipped
+                        if !just_connected(audio, &before, &self.audio_outputs) {
+                            *audio = next_choice(audio, &self.audio_outputs);
+                        }
                     }
                 }
                 Some(PadButton::XBtn) => {
@@ -518,6 +534,12 @@ impl PartyApp {
         let cfgs: Vec<_> = games.iter().map(|g| &g.cfg).collect();
         size_instances(&mut self.instances, &self.monitors, &cfgs);
         set_instance_names(&mut self.instances);
+        // Before settling the sound, so headphones that are off right now are still remembered
+        if self.handler_exclusive.is_none() {
+            let now = remember::choices_of(&self.instances, &self.handlers);
+            self.last_players = remember::merge(now, &self.last_players);
+            remember::save(&self.last_players);
+        }
         self.audio_outputs = scan_audio_outputs();
         settle_outputs(&mut self.instances, &self.audio_outputs);
 

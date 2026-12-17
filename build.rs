@@ -70,6 +70,7 @@ const BUNDLE: &[(&str, &str)] = &[
     // umu
     ("deps/releases/umu/umu-run", "bin/umu-run"),
     // resources
+    ("res/flatpak-run.sh", "res/flatpak-run.sh"),
     ("res/splitscreen_kwin.js", "res/splitscreen_kwin.js"),
     ("res/splitscreen_kwin_vertical.js", "res/splitscreen_kwin_vertical.js"),
 ];

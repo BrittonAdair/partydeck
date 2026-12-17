@@ -68,6 +68,7 @@ impl Game {
     /// Does this game run from a per-player overlay of its folder?
     pub fn uses_overlay(&self) -> bool {
         self.handler.is_saved_handler()
+            && !self.handler.is_flatpak()
             && !self.cfg.disable_mount_gamedirs
             && self.cfg.profile_unique_dirs
     }
@@ -220,7 +221,12 @@ pub fn launch_cmds(
             return Err(format!("Steam Runtime {runtime} not found! Runtime must be installed on the same drive that the Steam client is installed on.").into());
         }
 
-        let gamedir = if game.uses_overlay() {
+        let path_prof = PATH_PARTY.join("profiles").join(&instance.profname);
+
+        let gamedir = if h.is_flatpak() {
+            // Flatpak knows where the app is; it only needs somewhere to start from
+            path_prof.join("home")
+        } else if game.uses_overlay() {
             PATH_PARTY.join("tmp").join(format!("game-{}", i))
         } else {
             PathBuf::from(h.get_game_rootpath()?)
@@ -231,9 +237,11 @@ pub fn launch_cmds(
         }
 
         let path_exec = gamedir.join(exec);
-        let cwd = path_exec.parent().ok_or_else(|| "couldn't get parent")?;
+        let cwd = match h.is_flatpak() {
+            true => gamedir.as_path(),
+            false => path_exec.parent().ok_or_else(|| "couldn't get parent")?,
+        };
 
-        let path_prof = PATH_PARTY.join("profiles").join(&instance.profname);
         let path_pfx = PATH_PARTY
             .join("prefixes")
             .join(match cfg.proton_separate_pfxs {
@@ -359,6 +367,11 @@ pub fn launch_cmds(
         cmd.arg("--die-with-parent");
         cmd.args(["--dev-bind", "/", "/"]);
         cmd.args(["--tmpfs", "/tmp"]);
+        if h.is_flatpak() {
+            // Other games reach Gamescope's X server through an abstract socket, which doesn't
+            // work from the app's own network, so it needs the socket files
+            cmd.args(["--ro-bind-try", "/tmp/.X11-unix", "/tmp/.X11-unix"]);
+        }
 
         // Bind AppImage mount from /tmp to keep it visible for bundled binaries like umu-run
         if let Some(appdir) = &appdir {
@@ -386,7 +399,8 @@ pub fn launch_cmds(
             }
         }
 
-        if cfg.profile_unique_dirs {
+        // Flatpak apps always need their own home, or the copies would share one sign-in
+        if cfg.profile_unique_dirs || h.is_flatpak() {
             if win {
                 let path_pfx_user = path_pfx.join("drive_c/users/steamuser");
                 cmd.arg("--bind")
@@ -514,7 +528,13 @@ pub fn launch_cmds(
         }
 
 
-        cmd.arg(&path_exec);
+        if h.is_flatpak() {
+            cmd.arg(PATH_RES.join("flatpak-run.sh"));
+            cmd.arg((i + 1).to_string());
+            cmd.arg(&h.flatpak);
+        } else {
+            cmd.arg(&path_exec);
+        }
 
         let vars = [
             ("$PROFILE", instance.profname.clone()),

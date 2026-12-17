@@ -1,0 +1,6 @@
+{
+    "allow_gamepad_permission": true,
+    "close_on_leave": false,
+    "discord_rpc_enabled": false,
+    "use_console_experience": true
+}

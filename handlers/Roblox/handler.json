@@ -1,0 +1,17 @@
+{
+  "name": "Roblox",
+  "author": "",
+  "version": "",
+  "info": "Runs through Sober. Each profile has its own Roblox sign-in.",
+  "spec_ver": 3,
+  "path_gameroot": "",
+  "flatpak": "org.vinegarhq.Sober",
+  "runtime": "",
+  "exec": "",
+  "args": "",
+  "env": "",
+  "pause_between_starts": null,
+  "use_goldberg": false,
+  "steam_appid": null,
+  "game_null_paths": []
+}

@@ -56,6 +56,9 @@ pub struct Handler {
     pub spec_ver: u16,
 
     pub path_gameroot: String,
+    /// App ID of a Flatpak to run instead of a game file, e.g. org.vinegarhq.Sober
+    #[serde(default)]
+    pub flatpak: String,
     pub runtime: String,
     pub exec: String,
     pub args: String,
@@ -92,6 +95,7 @@ impl Default for Handler {
             path_handler: PathBuf::new(),
             img_paths: Vec::new(),
             path_gameroot: String::new(),
+            flatpak: String::new(),
 
             name: String::new(),
             author: String::new(),
@@ -206,6 +210,10 @@ impl Handler {
         lowercase_extension == "exe" || lowercase_extension == "bat" || lowercase_extension == "cmd"
     }
 
+    pub fn is_flatpak(&self) -> bool {
+        !self.flatpak.is_empty()
+    }
+
     pub fn is_saved_handler(&self) -> bool {
         !self.path_handler.as_os_str().is_empty()
     }
@@ -288,10 +296,10 @@ impl Handler {
                     return Err("Name cannot be empty".into());
                 }
             }
-            if self.steam_appid.is_none() && self.path_gameroot.is_empty() {
+            if self.steam_appid.is_none() && self.path_gameroot.is_empty() && !self.is_flatpak() {
                 return Err("Game root folder isn't set! Locate the game's install folder or set its Steam App.".into());
             }
-            if self.exec.is_empty() {
+            if self.exec.is_empty() && !self.is_flatpak() {
                 return Err("Executable isn't set! Locate the executable for the game.".into());
             }
             if !PATH_PARTY.join("handlers").join(&self.name).exists() {
@@ -325,10 +333,10 @@ impl Handler {
         if self.name.is_empty() {
             return Err("Name cannot be empty".into());
         }
-        if self.steam_appid.is_none() && self.path_gameroot.is_empty() {
+        if self.steam_appid.is_none() && self.path_gameroot.is_empty() && !self.is_flatpak() {
             return Err("Game root folder isn't set! Locate the game's install folder or set its Steam App.".into());
         }
-        if self.exec.is_empty() {
+        if self.exec.is_empty() && !self.is_flatpak() {
             return Err("Executable isn't set! Locate the executable for the game.".into());
         }
         
@@ -479,5 +487,14 @@ mod tests {
             h.gamescope_scaling_args().join(" "),
             "-w 640 -h 360 -F nearest -S integer"
         );
+    }
+
+    #[test]
+    fn bundled_roblox_handler_is_a_flatpak() {
+        let h: Handler = serde_json::from_str(include_str!("../handlers/Roblox/handler.json")).unwrap();
+        assert!(h.is_flatpak() && !h.win());
+        // Games saved before Flatpak support still load as normal games
+        let old = include_str!("../handlers/Roblox/handler.json").replace("\"flatpak\": \"org.vinegarhq.Sober\",", "");
+        assert!(!serde_json::from_str::<Handler>(&old).unwrap().is_flatpak());
     }
 }

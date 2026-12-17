@@ -21,6 +21,7 @@ MARKER="BUILD_INFO.txt"   # only folders containing this file are ever replaced
 FILES=(
     partydeck
     bin/umu-run
+    res/flatpak-run.sh
     res/splitscreen_kwin.js
     res/splitscreen_kwin_vertical.js
     res/goldberg/linux32/steamclient.so

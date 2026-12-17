@@ -231,6 +231,10 @@ impl PartyApp {
                     }
                 }
             });
+            ui.horizontal(|ui| {
+                ui.label("Or a Flatpak app ID:");
+                ui.text_edit_singleline(&mut h.flatpak);
+            });
         }
 
         ui.horizontal(|ui| {
@@ -387,7 +391,7 @@ impl PartyApp {
                         )
                     );
                 }
-                if h.steam_appid.is_none() && h.path_gameroot.is_empty() {
+                if h.steam_appid.is_none() && h.path_gameroot.is_empty() && !h.is_flatpak() {
                     msg(
                         "Game root path not found",
                         "Please specify the game's root folder.",
@@ -409,7 +413,7 @@ impl PartyApp {
             if h.win() {
                 ui.label(" Proton");
             } else {
-                ui.label("🐧 Native");
+                ui.label(if h.is_flatpak() { "🐧 Flatpak" } else { "🐧 Native" });
             }
             if !h.author.is_empty() {
                 ui.add(egui::Separator::default().vertical());

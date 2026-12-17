@@ -60,12 +60,6 @@ pub struct PartyApp {
     pub task: Option<std::thread::JoinHandle<()>>,
 }
 
-macro_rules! cur_handler {
-    ($self:expr) => {
-        &$self.handlers[$self.selected_handler]
-    };
-}
-
 impl PartyApp {
     pub fn new(monitors: Vec<Monitor>, handler_exclusive: Option<Handler>) -> Self {
         let options = load_cfg();
@@ -350,6 +344,7 @@ impl PartyApp {
                         None => {
                             self.instances.push(Instance {
                                 devices: vec![i],
+                                game: self.selected_handler,
                                 profname: String::new(),
                                 profile: None,
                                 monitor: 0,
@@ -378,6 +373,14 @@ impl PartyApp {
                 Some(PadButton::StartBtn) => {
                     if self.instances.len() > 0 && self.is_device_in_any_instance(i) {
                         self.prepare_game_launch();
+                    }
+                }
+                Some(PadButton::XBtn) => {
+                    if let Some((inst, _)) = self.find_device_in_instance(i)
+                        && !self.handlers.is_empty()
+                    {
+                        let game = &mut self.instances[inst].game;
+                        *game = (*game + 1) % self.handlers.len();
                     }
                 }
                 // A controller already added as a player cycles its own player row's
@@ -482,34 +485,24 @@ impl PartyApp {
         }
     }
 
-    pub fn prepare_game_launch(&mut self) {
-        if self.options.gamescope_sdl_backend {
-            set_instance_resolutions_multimonitor(
-                &mut self.instances,
-                &self.monitors,
-                &self.options,
-            );
-        } else {
-            set_instance_resolutions(&mut self.instances, &self.monitors[0], &self.options);
-        }
-        set_instance_names(&mut self.instances);
+    /// The game an instance will launch
+    fn instance_handler(&self, inst: &Instance) -> Option<&Handler> {
+        self.handler_exclusive.as_ref().or_else(|| self.handlers.get(inst.game))
+    }
 
-        let handler = if let Some(h) = self.handler_exclusive.clone() {
-            h
-        } else {
-            cur_handler!(self).to_owned()
-        };
+    pub fn prepare_game_launch(&mut self) {
+        let handlers: Vec<Handler> =
+            self.instances.iter().filter_map(|i| self.instance_handler(i).cloned()).collect();
+        if handlers.is_empty() || handlers.len() != self.instances.len() {
+            msg("Launch Error", "Couldn't find the game for every player. Go back and try again.");
+            return;
+        }
 
         let _ = save_cfg(&self.options);
 
-        // Apply config overrides from handler settings to active config
-        let cfg = self.options.with_overrides(&handler.overrides);
-
-        if self.options.gamescope_sdl_backend {
-            set_instance_resolutions_multimonitor(&mut self.instances, &self.monitors, &cfg);
-        } else {
-            set_instance_resolutions(&mut self.instances, &self.monitors[0], &cfg);
-        }
+        let games = Game::for_players(handlers, &self.options);
+        let cfgs: Vec<_> = games.iter().map(|g| &g.cfg).collect();
+        size_instances(&mut self.instances, &self.monitors, &cfgs);
         set_instance_names(&mut self.instances);
 
         let instances = self.instances.clone();
@@ -522,25 +515,21 @@ impl PartyApp {
             move || {
                 sleep(std::time::Duration::from_secs_f32(1.5));
 
-                if let Err(err) = setup_profiles(&handler, &instances) {
+                if let Err(err) = setup_profiles(&games, &instances) {
                     println!("[partydeck] Error mounting game directories: {}", err);
                     msg("Failed mounting game directories", &format!("{err}"));
                     return;
                 }
-                if handler.is_saved_handler()
-                    && !cfg.disable_mount_gamedirs
-                    && cfg.profile_unique_dirs
-                    && let Err(err) = fuse_overlayfs_mount_gamedirs(&handler, &instances)
-                {
+                if let Err(err) = fuse_overlayfs_mount_gamedirs(&games, &instances) {
                     println!("[partydeck] Error mounting game directories: {}", err);
                     msg("Failed mounting game directories", &format!("{err}"));
                     return;
                 }
-                if let Err(err) = launch_game(&handler, &dev_infos, &instances, &monitors, &cfg) {
+                if let Err(err) = launch_game(&games, &dev_infos, &instances, &monitors) {
                     println!("[partydeck] Error launching instances: {}", err);
                     msg("Launch Error", &format!("{err}"));
                 }
-                if cfg.enable_kwin_script {
+                if games[0].cfg.enable_kwin_script {
                     if let Err(err) = kwin_dbus_unload_script() {
                         println!("[partydeck] Error unloading KWin script: {}", err);
                         msg("Failed unloading KWin script", &format!("{err}"));

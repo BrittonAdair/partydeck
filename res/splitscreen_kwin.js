@@ -42,6 +42,9 @@ function getGamescopeClients() {
       gamescopeClients.push(allClients[i]);
     }
   }
+  // PartyDeck starts player 1 first, so process ids put players in order. Windows appear in
+  // whatever order the games finish loading, which differs when players pick different games.
+  gamescopeClients.sort((a, b) => a.pid - b.pid);
   return gamescopeClients;
 }
 

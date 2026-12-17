@@ -515,6 +515,13 @@ impl PartyApp {
                 );
                 ui.label("Switch Monitor");
             }
+            if self.handlers.len() > 1 {
+                ui.add_space(20.0);
+                ui.add(
+                    egui::Image::new(egui::include_image!("../../res/BTN_WEST.png")).max_height(16.0),
+                );
+                ui.label("Switch Game");
+            }
         });
 
         ui.separator();
@@ -523,6 +530,16 @@ impl PartyApp {
         for (i, instance) in &mut self.instances.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("{}", i + 1));
+
+                if self.handlers.len() > 1 {
+                    ui.label("🎮");
+                    egui::ComboBox::from_id_salt(format!("games{i}")).show_index(
+                        ui,
+                        &mut instance.game,
+                        self.handlers.len(),
+                        |g| self.handlers[g].display_clamp(),
+                    );
+                }
 
                 ui.label("👤");
 

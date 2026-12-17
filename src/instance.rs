@@ -5,6 +5,8 @@ use crate::profiles::GUEST_NAMES;
 #[derive(Clone)]
 pub struct Instance {
     pub devices: Vec<usize>,
+    /// Index of the handler this player launches
+    pub game: usize,
     pub profname: String,
     /// Selected saved profile, or None for a guest
     pub profile: Option<String>,
@@ -80,6 +82,24 @@ pub fn set_instance_resolutions_multimonitor(
         instance.width = w;
         instance.height = h;
     }
+}
+
+/// Sizes every instance for the shared screen, using each game's own settings (one per instance).
+pub fn size_instances(instances: &mut Vec<Instance>, monitors: &Vec<Monitor>, cfgs: &[&PartyConfig]) {
+    let sized: Vec<Instance> = cfgs
+        .iter()
+        .enumerate()
+        .map(|(i, cfg)| {
+            let mut all = instances.clone();
+            if cfg.gamescope_sdl_backend {
+                set_instance_resolutions_multimonitor(&mut all, monitors, cfg);
+            } else {
+                set_instance_resolutions(&mut all, &monitors[0], cfg);
+            }
+            all.swap_remove(i)
+        })
+        .collect();
+    *instances = sized;
 }
 
 pub fn set_instance_names(instances: &mut Vec<Instance>) {

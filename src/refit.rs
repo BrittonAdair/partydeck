@@ -12,47 +12,58 @@ use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, PropMode};
 use x11rb::wrapper::ConnectionExt as _;
 
-use crate::app::PartyConfig;
 use crate::instance::*;
+use crate::launch::Game;
 use crate::monitor::Monitor;
+
+struct Running<'a> {
+    child: Child,
+    inst: Instance,
+    game: &'a Game,
+}
 
 /// Waits until every instance has exited, refitting the others whenever one does.
 pub fn wait_and_refit(
     handles: Vec<Child>,
     instances: &[Instance],
+    games: &[Game],
     monitors: &Vec<Monitor>,
-    cfg: &PartyConfig,
-    refit: bool,
 ) -> std::io::Result<()> {
-    let mut running: Vec<(Child, Instance)> =
-        handles.into_iter().zip(instances.iter().cloned()).collect();
+    let mut running: Vec<Running> = handles
+        .into_iter()
+        .zip(instances.iter().cloned())
+        .zip(games)
+        .map(|((child, inst), game)| Running { child, inst, game })
+        .collect();
 
     while !running.is_empty() {
         let before = running.len();
         let mut i = 0;
         while i < running.len() {
-            match running[i].0.try_wait()? {
+            match running[i].child.try_wait()? {
                 Some(_) => drop(running.remove(i)),
                 None => i += 1,
             }
         }
-        if refit && running.len() < before && !running.is_empty() {
-            refit_remaining(&mut running, monitors, cfg);
+        if running.len() < before && !running.is_empty() {
+            refit_remaining(&mut running, monitors);
         }
         std::thread::sleep(Duration::from_millis(250));
     }
     Ok(())
 }
 
-fn refit_remaining(running: &mut [(Child, Instance)], monitors: &Vec<Monitor>, cfg: &PartyConfig) {
-    let mut resized: Vec<Instance> = running.iter().map(|(_, inst)| inst.clone()).collect();
-    if cfg.gamescope_sdl_backend {
-        set_instance_resolutions_multimonitor(&mut resized, monitors, cfg);
-    } else {
-        set_instance_resolutions(&mut resized, &monitors[0], cfg);
-    }
+fn refit_remaining(running: &mut [Running], monitors: &Vec<Monitor>) {
+    let mut resized: Vec<Instance> = running.iter().map(|r| r.inst.clone()).collect();
+    let cfgs: Vec<_> = running.iter().map(|r| &r.game.cfg).collect();
+    size_instances(&mut resized, monitors, &cfgs);
 
-    for ((child, inst), new) in running.iter_mut().zip(resized) {
+    for (Running { child, inst, game }, new) in running.iter_mut().zip(resized) {
+        // Games with a fixed resolution are already scaled to fit by Gamescope, and without the
+        // KWin script the windows never change size
+        if !game.cfg.enable_kwin_script || game.handler.game_resolution.is_some() {
+            continue;
+        }
         if (inst.width, inst.height) == (new.width, new.height) {
             continue;
         }

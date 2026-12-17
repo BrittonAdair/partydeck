@@ -4,6 +4,7 @@ use crate::handler::*;
 use crate::input::*;
 use crate::paths::*;
 use crate::profiles::*;
+use crate::saves::{self, Direction};
 use crate::util::*;
 use crate::monitor::get_monitors_errorless;
 
@@ -17,6 +18,13 @@ macro_rules! cur_handler {
     ($self:expr) => {
         &$self.handlers[$self.selected_handler]
     };
+}
+
+fn show_result(result: Result<String, Box<dyn std::error::Error>>) {
+    match result {
+        Ok(text) => msg("Saves", &text),
+        Err(e) => msg("Saves: that didn't work", &e.to_string()),
+    }
 }
 
 impl PartyApp {
@@ -410,6 +418,45 @@ impl PartyApp {
                 ui.label(format!("Version: {}", h.version));
             }
         });
+
+        if h.win() && h.steam_appid.is_some() && !self.profiles.is_empty() {
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Saves for:");
+                for name in &self.profiles {
+                    ui.radio_value(&mut self.save_profile, Some(name.clone()), name);
+                }
+                ui.add(egui::Separator::default().vertical());
+
+                let picked = self.save_profile.as_ref().filter(|p| self.profiles.contains(p));
+                let from = ui.add_enabled(picked.is_some(), egui::Button::new("Copy from Steam"));
+                let to = ui.add_enabled(picked.is_some(), egui::Button::new("Copy to Steam"));
+                if let Some(p) = picked {
+                    let game = h.display();
+                    if from.clicked()
+                        && yesno("Copy from Steam?", &format!("This replaces {p}'s {game} save with the one from your Steam account. You can undo it."))
+                    {
+                        show_result(saves::copy_save(h, p, Direction::FromSteam));
+                    }
+                    if to.clicked()
+                        && yesno("Copy to Steam?", &format!("This replaces the {game} save on your Steam account with {p}'s. You can undo it."))
+                    {
+                        show_result(saves::copy_save(h, p, Direction::ToSteam));
+                    }
+                }
+
+                if ui.button("Undo last copy").clicked() {
+                    match saves::last_copy(h) {
+                        Some(what) => {
+                            if yesno("Undo?", &format!("Undo the last copy ({what})? The save from before it comes back.")) {
+                                show_result(saves::undo_last(h));
+                            }
+                        }
+                        None => msg("Saves", "There is nothing to undo."),
+                    }
+                }
+            });
+        }
 
         egui::ScrollArea::horizontal()
             .max_width(f32::INFINITY)

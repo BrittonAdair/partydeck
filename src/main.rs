@@ -8,6 +8,7 @@ mod padrelay;
 mod paths;
 mod profiles;
 mod refit;
+mod saves;
 mod util;
 
 use std::error::Error;

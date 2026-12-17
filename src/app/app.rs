@@ -48,6 +48,8 @@ pub struct PartyApp {
     pub handlers: Vec<Handler>,
     pub selected_handler: usize,
     pub handler_edit: Option<Handler>,
+    /// Profile picked for copying saves on the game page
+    pub save_profile: Option<String>,
     /// Single handler which gets exclusive focus, replacing menus
     pub handler_exclusive: Option<Handler>,
 
@@ -94,6 +96,7 @@ impl PartyApp {
             handlers,
             selected_handler: 0,
             handler_edit: None,
+            save_profile: None,
             handler_exclusive,
             profiles: scan_profiles(),
             loading_msg: None,

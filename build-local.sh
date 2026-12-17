@@ -71,11 +71,33 @@ done
 install -m 644 LICENSE "$STAGE/LICENSE"
 install -m 644 COPYING.md "$STAGE/thirdparty.txt"
 
-# Same command as res/GamingModeLauncher.sh, but works from any directory.
+# Like res/GamingModeLauncher.sh, but works from any directory and uses the full
+# TV resolution.
 cat > "$STAGE/PartyDeck-Dev.sh" <<'LAUNCHER'
 #!/bin/bash
 cd "$(dirname "$(realpath "$0")")" || exit 1
-./partydeck --kwin --fullscreen > log.txt 2>&1
+
+# In Gaming Mode, Steam gives non-Steam apps a 1080p screen even on a 4K TV. Ask
+# for more than any TV has; Gaming Mode lowers it to what the TV really supports.
+# Does nothing in Desktop Mode, and PartyDeck still starts if any of this fails.
+use_full_resolution() {
+    local id try
+    id=$(xprop -root GAMESCOPE_XWAYLAND_SERVER_ID 2>/dev/null | grep -oE '[0-9]+$')
+    # Screen 0 belongs to Steam itself, so leave that one alone
+    [ "${id:-0}" -ge 1 ] || return 0
+    # Asked more than once in case Steam sets its own size while starting us
+    for try in 1 2 3; do
+        xprop -root -f GAMESCOPE_XWAYLAND_MODE_CONTROL 32c \
+            -set GAMESCOPE_XWAYLAND_MODE_CONTROL "$id,16384,16384,0"
+        sleep 0.5
+    done
+    echo "[launcher] Screen is now $(xwininfo -root | awk '/Width|Height/ {printf "%s ", $2}')"
+}
+
+{
+    use_full_resolution
+    ./partydeck --kwin --fullscreen
+} > log.txt 2>&1
 LAUNCHER
 chmod 755 "$STAGE/PartyDeck-Dev.sh"
 

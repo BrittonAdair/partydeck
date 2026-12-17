@@ -7,6 +7,7 @@ use crate::profiles::*;
 use crate::saves::{self, Direction};
 use crate::util::*;
 use crate::audio::{choice_label, scan_audio_outputs};
+use crate::instance::profiles_in_use;
 use crate::monitor::get_monitors_errorless;
 
 use dialog::DialogBox;
@@ -538,6 +539,8 @@ impl PartyApp {
         ui.separator();
 
         let mut devices_to_remove: Vec<(usize, usize)> = Vec::new();
+        let taken: Vec<Vec<String>> =
+            (0..self.instances.len()).map(|i| profiles_in_use(&self.instances, i)).collect();
         for (i, instance) in &mut self.instances.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("{}", i + 1));
@@ -558,7 +561,7 @@ impl PartyApp {
                     .selected_text(instance.profile.as_deref().unwrap_or("(Guest)"))
                     .show_ui(ui, |ui| {
                         ui.selectable_value(&mut instance.profile, None, "(Guest)");
-                        for name in &self.profiles {
+                        for name in self.profiles.iter().filter(|p| !taken[i].contains(p)) {
                             ui.selectable_value(&mut instance.profile, Some(name.clone()), name);
                         }
                     });
@@ -599,6 +602,10 @@ impl PartyApp {
                     }
                 }
             });
+            let is_flatpak = self.handlers.get(instance.game).is_some_and(|h| h.is_flatpak());
+            if is_flatpak && instance.profile.is_none() {
+                ui.label("     ⚠ Guests are signed out afterwards. Pick a profile to stay signed in.");
+            }
             for &dev in instance.devices.iter() {
                 let mut dev_text = RichText::new(format!(
                     "{} {}",

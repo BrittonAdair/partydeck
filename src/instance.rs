@@ -104,6 +104,16 @@ pub fn size_instances(instances: &mut Vec<Instance>, monitors: &Vec<Monitor>, cf
     *instances = sized;
 }
 
+/// Saved profiles picked by every player except `inst`
+pub fn profiles_in_use(instances: &[Instance], inst: usize) -> Vec<String> {
+    instances
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != inst)
+        .filter_map(|(_, other)| other.profile.clone())
+        .collect()
+}
+
 pub fn set_instance_names(instances: &mut Vec<Instance>) {
     let mut guests = GUEST_NAMES.to_vec();
 

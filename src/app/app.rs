@@ -247,8 +247,10 @@ impl PartyApp {
 
     /// Steps an instance's profile through Guest and then each saved profile, wrapping around.
     fn cycle_profile(&mut self, inst: usize, forward: bool) {
+        // Two players on one profile would share saves and sign-ins, so skip those in use
+        let taken = profiles_in_use(&self.instances, inst);
         let choices: Vec<Option<String>> = std::iter::once(None)
-            .chain(self.profiles.iter().cloned().map(Some))
+            .chain(self.profiles.iter().filter(|p| !taken.contains(p)).cloned().map(Some))
             .collect();
         let n = choices.len();
         let profile = &mut self.instances[inst].profile;

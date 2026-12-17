@@ -30,6 +30,8 @@ export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$real/bus
 export XDG_RUNTIME_DIR="$own"
 # Draw in this player's Gamescope, not straight onto the desktop
 unset WAYLAND_DISPLAY
+# Steam's overlay and libraries don't exist inside the Flatpak
+unset LD_PRELOAD LD_LIBRARY_PATH
 
 ready=$own/ready
 rm -f "$ready" "$ready.online"

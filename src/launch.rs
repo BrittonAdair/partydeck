@@ -424,6 +424,17 @@ pub fn launch_cmds(
             cmd.args(["--unsetenv","VK_DRIVER_FILES"]); 
         }
 
+        if let Some(sink) = &instance.audio {
+            // Set inside bwrap so only the game sees it: Gamescope also talks to PipeWire.
+            // PULSE_SINK covers most games, PIPEWIRE_NODE those using PipeWire or ALSA directly.
+            cmd.args(["--setenv", "PULSE_SINK", sink, "--setenv", "PIPEWIRE_NODE", sink]);
+            // A game on the default output is otherwise made to follow the default, so reconnecting
+            // headphones would take the TV player's sound too. If an output disappears, the sound
+            // still moves to the default until it's back.
+            cmd.args(["--setenv", "PULSE_PROP", "node.dont-move=true"]);
+            cmd.args(["--setenv", "PIPEWIRE_PROPS", "{ node.dont-move = true }"]);
+        }
+
         if h.use_goldberg {
             cmd.env("GseAppPath", PATH_PARTY.join("goldberg_data"));
             cmd.env("GseSavePath", path_prof.join("steam"));
@@ -665,7 +676,7 @@ mod tests {
     fn each_game_keeps_its_own_size_settings() {
         let inst = Instance {
             devices: vec![], game: 0, profname: String::new(), profile: None,
-            monitor: 0, width: 0, height: 0,
+            monitor: 0, audio: None, width: 0, height: 0,
         };
         let mut instances = vec![inst.clone(), inst];
         let monitors = vec![Monitor::new("tv", 1280, 720)];

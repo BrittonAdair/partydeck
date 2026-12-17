@@ -11,6 +11,8 @@ pub struct Instance {
     /// Selected saved profile, or None for a guest
     pub profile: Option<String>,
     pub monitor: usize,
+    /// Audio output this player's game uses, or None for the system's default
+    pub audio: Option<String>,
     pub width: u32,
     pub height: u32,
 }

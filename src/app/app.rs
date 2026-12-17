@@ -5,6 +5,7 @@ use std::thread::sleep;
 use super::config::*;
 use crate::handler::*;
 use crate::input::*;
+use crate::audio::*;
 use crate::instance::*;
 use crate::launch::*;
 use crate::monitor::Monitor;
@@ -40,6 +41,7 @@ pub struct PartyApp {
     pub infotext: String,
 
     pub monitors: Vec<Monitor>,
+    pub audio_outputs: Vec<AudioOutput>,
     pub input_devices: Vec<InputDevice>,
     pub instances: Vec<Instance>,
     pub instance_add_dev: Option<usize>,
@@ -84,6 +86,7 @@ impl PartyApp {
             settings_page: SettingsPage::General,
             infotext: String::new(),
             monitors,
+            audio_outputs: scan_audio_outputs(),
             input_devices,
             instances: Vec::new(),
             instance_add_dev: None,
@@ -348,6 +351,7 @@ impl PartyApp {
                                 profname: String::new(),
                                 profile: None,
                                 monitor: 0,
+                                audio: None,
                                 width: 0,
                                 height: 0,
                             });
@@ -373,6 +377,14 @@ impl PartyApp {
                 Some(PadButton::StartBtn) => {
                     if self.instances.len() > 0 && self.is_device_in_any_instance(i) {
                         self.prepare_game_launch();
+                    }
+                }
+                Some(PadButton::SelectBtn) => {
+                    if let Some((inst, _)) = self.find_device_in_instance(i) {
+                        // Look again first, in case headphones were just connected
+                        self.audio_outputs = scan_audio_outputs();
+                        let audio = &mut self.instances[inst].audio;
+                        *audio = next_choice(audio, &self.audio_outputs);
                     }
                 }
                 Some(PadButton::XBtn) => {
@@ -504,6 +516,8 @@ impl PartyApp {
         let cfgs: Vec<_> = games.iter().map(|g| &g.cfg).collect();
         size_instances(&mut self.instances, &self.monitors, &cfgs);
         set_instance_names(&mut self.instances);
+        self.audio_outputs = scan_audio_outputs();
+        settle_outputs(&mut self.instances, &self.audio_outputs);
 
         let instances = self.instances.clone();
         let monitors = self.monitors.clone();

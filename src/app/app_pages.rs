@@ -6,6 +6,7 @@ use crate::paths::*;
 use crate::profiles::*;
 use crate::saves::{self, Direction};
 use crate::util::*;
+use crate::audio::{choice_label, scan_audio_outputs};
 use crate::monitor::get_monitors_errorless;
 
 use dialog::DialogBox;
@@ -397,6 +398,7 @@ impl PartyApp {
                     self.instances.clear();
                     self.input_devices = scan_input_devices(&self.options.pad_filter_type);
                     self.monitors = get_monitors_errorless();
+                    self.audio_outputs = scan_audio_outputs();
                     self.profiles = scan_profiles();
                     self.instance_add_dev = None;
                     self.cur_page = MenuPage::Instances;
@@ -508,7 +510,7 @@ impl PartyApp {
                 egui::Image::new(egui::include_image!("../../res/DPAD_LEFTRIGHT.png")).max_height(16.0),
             );
             ui.label("Switch Profile");
-            if self.options.gamescope_sdl_backend {
+            if self.options.gamescope_sdl_backend && self.monitors.len() > 1 {
                 ui.add_space(20.0);
                 ui.add(
                     egui::Image::new(egui::include_image!("../../res/DPAD_UPDOWN.png")).max_height(16.0),
@@ -522,6 +524,11 @@ impl PartyApp {
                 );
                 ui.label("Switch Game");
             }
+            ui.add_space(20.0);
+            ui.add(
+                egui::Image::new(egui::include_image!("../../res/BTN_SELECT.png")).max_height(16.0),
+            );
+            ui.label("Switch Sound");
         });
 
         ui.separator();
@@ -552,7 +559,8 @@ impl PartyApp {
                         }
                     });
 
-                if self.options.gamescope_sdl_backend {
+                // Nothing to choose with a single screen
+                if self.options.gamescope_sdl_backend && self.monitors.len() > 1 {
                     ui.label("🖵");
                     egui::ComboBox::from_id_salt(format!("monitors{i}")).show_index(
                         ui,
@@ -561,6 +569,17 @@ impl PartyApp {
                         |i| self.monitors[i].name(),
                     );
                 }
+
+                ui.label("🔊");
+                egui::ComboBox::from_id_salt(format!("audio{i}"))
+                    .selected_text(choice_label(&instance.audio, &self.audio_outputs))
+                    .show_ui(ui, |ui| {
+                        let default = choice_label(&None, &self.audio_outputs);
+                        ui.selectable_value(&mut instance.audio, None, default);
+                        for out in &self.audio_outputs {
+                            ui.selectable_value(&mut instance.audio, Some(out.sink.clone()), &out.label);
+                        }
+                    });
 
                 if self.instance_add_dev == None {
                     let invitebtn = ui.add(
